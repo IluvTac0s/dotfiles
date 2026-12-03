@@ -103,18 +103,58 @@ alias rm='rm -I'
 
 # ─────────────────────────────────────────────────────────────
 # Functions
-# ─────────────────────────────────────────────────────────────
-lsusr(){
-awk -F: '
-BEGIN {
-  print"USER REPORT:"
-printf "\033[1;31m%-16s \033[0m|\033[1;92m %-6s \033[0m| \033[1;96m%-25s \033[0m| \033[33m%s\n \033[0m", "Username", "UID", "GECOS", "Shell"
+lsusr() {
+    local all=false
+    local pretty=true
+
+    while (($#)); do
+        case "$1" in
+            --all) all=true ;;
+            --no-pretty) pretty=false ;;
+            --help|-h)
+                print "Usage: lsusr [--all] [--no-pretty] [-h|--help]"
+                return 0
+                ;;
+            *)
+                printf 'Unknown option: %s\n' "$1" >&2
+                return 1
+                ;;
+        esac
+        shift
+    done
+
+    awk -F: -v all="$all" -v pretty="$pretty" '
+    BEGIN {
+        if (pretty == "true") {
+            esc = sprintf("%c", 27)
+            red = esc "[1;31m"
+            green = esc "[1;92m"
+            cyan = esc "[1;96m"
+            yellow = esc "[33m"
+            reset = esc "[0m"
+        }
+
+        print "USER REPORT:"
+        printf "%s%-17s%s | %s%-6s%s | %s%-25s%s | %s%s%s\n",
+            red, "Username", reset,
+            green, "UID", reset,
+            cyan, "GECOS", reset,
+            yellow, "Shell", reset
+    }
+
+    {
+        if (all != "true" && $3 < 1000)
+            next
+
+        printf "%s%-17s%s | %s%-6s%s | %s%-25s%s | %s%s%s\n",
+            red, $1, reset,
+            green, $3, reset,
+            cyan, $5, reset,
+            yellow, $7, reset
+    }
+    ' /etc/passwd | less -R
 }
-{
-  printf "\033[1;31m%-16s \033[0m|\033[1;92m %-6s \033[0m| \033[1;96m%-25s \033[0m| \033[33m%s\n \033[0m",$1, $3, $5, $7
-}
-' /etc/passwd | less
-}
+
 mkcd() {
     if (( $# != 1 )); then
         print "usage: mkcd directory"
